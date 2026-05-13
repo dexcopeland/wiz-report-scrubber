@@ -70,7 +70,7 @@ All mappings are consistent within a single file run - the same input value alwa
 No installation needed. Just download and run:
 
 ```bash
-git clone <repo-url>
+git clone https://github.com/dexcopeland/wiz-report-scrubber
 cd wiz-report-scrubber
 python scrubber.py your_report.csv
 ```
