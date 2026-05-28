@@ -46,6 +46,23 @@ The tool automatically detects and anonymizes these fields:
 | `SubscriptionId` | Generic ID (SUB-000001) |
 | `SubscriptionName` | Generic name (SUB-NAME-000001) |
 
+### Tags
+
+The `Tags` field (a nested object in JSON reports, a JSON-encoded string in CSV
+reports) is parsed and the following sensitive keys are anonymized. All other
+tag keys and the surrounding structure are left unchanged.
+
+| Tag key | Anonymization |
+|---------|--------------|
+| `Account` | Generic ID (TAG-ACCOUNT-000001) |
+| `Agency` | Generic ID (TAG-AGENCY-000001) |
+| `Builder` | Generic ID (TAG-BUILDER-000001) |
+| `Domain` | Generic ID (TAG-DOMAIN-000001) |
+| `Name` | Generic ID (TAG-NAME-000001) |
+| `Owner` | Generic ID (TAG-OWNER-000001) |
+| `PrimaryContact` | Generic ID (TAG-CONTACT-000001) |
+| `Program` | Generic ID (TAG-PROGRAM-000001) |
+
 ## Output
 
 By default, creates a new file with `_anonymized` suffix in the same directory:
