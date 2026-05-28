@@ -135,9 +135,66 @@ class GenericIDAnonymizer:
         return fake_id
 
 
+class TagsAnonymizer:
+    """Anonymize sensitive values inside a Tags object.
+
+    The Tags field arrives either as a nested object (JSON reports) or as a
+    JSON-encoded string (CSV reports). Only the sensitive keys are scrubbed;
+    all other tag keys and the surrounding structure are preserved.
+    """
+
+    # Tag key -> fake-value prefix. Each key gets its own consistent mapping.
+    SENSITIVE_TAG_KEYS = {
+        'Account': 'TAG-ACCOUNT',
+        'Agency': 'TAG-AGENCY',
+        'Builder': 'TAG-BUILDER',
+        'Domain': 'TAG-DOMAIN',
+        'Name': 'TAG-NAME',
+        'Owner': 'TAG-OWNER',
+        'PrimaryContact': 'TAG-CONTACT',
+        'Program': 'TAG-PROGRAM',
+    }
+
+    def __init__(self):
+        self._anonymizers: Dict[str, GenericIDAnonymizer] = {
+            key: GenericIDAnonymizer(prefix)
+            for key, prefix in self.SENSITIVE_TAG_KEYS.items()
+        }
+
+    def anonymize(self, value):
+        """Anonymize sensitive keys within a Tags value.
+
+        Accepts a dict or a JSON string and returns the same type it received.
+        Non-JSON strings and non-dict values are returned unchanged.
+        """
+        if not value:
+            return value
+
+        is_string = isinstance(value, str)
+        if is_string:
+            try:
+                tags = json.loads(value)
+            except (json.JSONDecodeError, ValueError):
+                return value
+        else:
+            tags = value
+
+        if not isinstance(tags, dict):
+            return value
+
+        for key, anonymizer in self._anonymizers.items():
+            if tags.get(key):
+                tags[key] = anonymizer.anonymize(str(tags[key]))
+
+        if is_string:
+            # Preserve the compact, separator-free style of the source JSON.
+            return json.dumps(tags, separators=(',', ':'))
+        return tags
+
+
 class CompositeAnonymizer:
     """Handles multiple fields with appropriate anonymizers."""
-    
+
     SENSITIVE_FIELDS = {
         'AssetID': 'asset',
         'AssetName': 'asset-name',
@@ -147,7 +204,7 @@ class CompositeAnonymizer:
         'SubscriptionId': 'sub',
         'SubscriptionName': 'sub-name',
     }
-    
+
     def __init__(self):
         self._anonymizers: Dict[str, object] = {
             'ip': IPAnonymizer(),
@@ -158,13 +215,17 @@ class CompositeAnonymizer:
             'sub': GenericIDAnonymizer('SUB'),
             'sub-name': GenericIDAnonymizer('SUB-NAME'),
         }
-    
-    def anonymize_field(self, field_name: str, value: str) -> str:
+        self._tags_anonymizer = TagsAnonymizer()
+
+    def anonymize_field(self, field_name: str, value):
         """Anonymize a field value if it's a sensitive field."""
+        if field_name == 'Tags':
+            return self._tags_anonymizer.anonymize(value)
+
         field_type = self.SENSITIVE_FIELDS.get(field_name)
         if not field_type or not value:
             return value
-            
+
         anonymizer = self._anonymizers[field_type]
         return anonymizer.anonymize(value)
     
